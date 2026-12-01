@@ -4,6 +4,11 @@ import createNextIntlPlugin from "next-intl/plugin";
 const nextConfig: NextConfig = {
   cacheComponents: true,
   images: {
+    // Every image is already a small, pre-sized WebP (public/ via the scripts in
+    // scripts/, admin uploads resized in uploadProductImage), so serve them as-is.
+    // Vercel Image Optimization re-encoded each one at every width on cache miss;
+    // a single crawl of the catalogue used up the Hobby plan's monthly quota.
+    unoptimized: true,
     // Product photos uploaded from the admin live in Vercel Blob.
     remotePatterns: [{ protocol: "https", hostname: "*.public.blob.vercel-storage.com" }],
   },

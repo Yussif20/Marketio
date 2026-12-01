@@ -3,6 +3,7 @@
 import { put } from "@vercel/blob";
 import { cookies } from "next/headers";
 import { updateTag } from "next/cache";
+import sharp from "sharp";
 import { z } from "zod";
 import {
   ADMIN_COOKIE,
@@ -144,7 +145,14 @@ export async function saveProduct(input: ProductFormInput): Promise<ActionResult
 
 const IMAGE_TYPES = ["image/webp", "image/jpeg", "image/png"];
 
-/** Uploads a product photo to Vercel Blob and returns its public URL. */
+/** Same size and quality as the seeded photos (scripts/process-product-images.ts). */
+const PRODUCT_IMAGE_SIZE = 900;
+
+/**
+ * Uploads a product photo to Vercel Blob and returns its public URL. Images are
+ * served unoptimized (see next.config.ts), so the upload is resized to a 900px
+ * WebP square here, once, instead of by Vercel Image Optimization per request.
+ */
 export async function uploadProductImage(formData: FormData): Promise<ActionResult<{ url: string }>> {
   try {
     await requireAdminWrite();
@@ -154,8 +162,12 @@ export async function uploadProductImage(formData: FormData): Promise<ActionResu
     if (!(file instanceof File) || !IMAGE_TYPES.includes(file.type) || file.size > 4 * 1024 * 1024 || !/^[a-z0-9-]{3,80}$/.test(productId)) {
       return { ok: false, error: "invalid" };
     }
-    const extension = file.type.split("/")[1];
-    const blob = await put(`products/${productId}/${Date.now()}.${extension}`, file, { access: "public", contentType: file.type });
+    const webp = await sharp(Buffer.from(await file.arrayBuffer()))
+      .rotate()
+      .resize(PRODUCT_IMAGE_SIZE, PRODUCT_IMAGE_SIZE, { fit: "cover" })
+      .webp({ quality: 80 })
+      .toBuffer();
+    const blob = await put(`products/${productId}/${Date.now()}.webp`, webp, { access: "public", contentType: "image/webp" });
     return { ok: true, url: blob.url };
   } catch (error) {
     return fail(error);
